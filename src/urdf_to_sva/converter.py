@@ -1,9 +1,7 @@
 """URDF to SVA converter core logic."""
 from typing import Any
 from urdf_to_sva.parser import URDFRobot
-from urdf_to_sva.models import (
-    URDFJoint, URDFLink, Vector3, EulerAngles, BoxGeometry
-)
+from urdf_to_sva.models import URDFJoint, URDFLink, Vector3
 from urdf_to_sva.transform import (
     meters_to_mm,
     radians_to_degrees,
@@ -24,7 +22,6 @@ def convert_urdf_to_sva(robot: URDFRobot) -> dict[str, Any]:
     """
     # Build lookup tables
     links_by_name = {link.name: link for link in robot.links}
-    joints_by_child = {joint.child: joint for joint in robot.joints}
     joints_by_parent = {}
     for joint in robot.joints:
         if joint.parent not in joints_by_parent:

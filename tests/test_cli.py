@@ -1,8 +1,6 @@
 """Tests for CLI interface."""
 import pytest
 import json
-import tempfile
-import os
 from urdf_to_sva.cli import main
 
 
