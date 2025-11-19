@@ -39,11 +39,16 @@ def convert_urdf_to_sva(robot: URDFRobot) -> dict[str, Any]:
     sva_links = []
     sva_joints = []
 
-    # Track accumulated transforms for fixed joint collapsing
-    accumulated_transforms = {}  # link_name -> (xyz, rpy)
+    def process_chain(link_name: str, parent_ref: str, acc_xyz: Vector3, acc_rpy: Vector3, collapsed_link_name: str = None):
+        """Recursively process kinematic chain.
 
-    def process_chain(link_name: str, parent_ref: str, acc_xyz: Vector3, acc_rpy: Vector3):
-        """Recursively process kinematic chain."""
+        Args:
+            link_name: Current link being processed
+            parent_ref: Parent reference (joint name or "world")
+            acc_xyz: Accumulated translation from fixed joints
+            acc_rpy: Accumulated rotation from fixed joints
+            collapsed_link_name: Name of the first link in a collapsed fixed joint chain
+        """
         link = links_by_name.get(link_name)
 
         # Get joints from this link
@@ -58,21 +63,33 @@ def convert_urdf_to_sva(robot: URDFRobot) -> dict[str, Any]:
 
             if joint.joint_type == "fixed":
                 # Collapse fixed joint - pass accumulated transform to child
-                process_chain(joint.child, parent_ref, combined_xyz, combined_rpy)
+                # Keep track of the original link name for the collapsed chain
+                # Exception: if the current link is "world", use the child link name instead
+                if collapsed_link_name:
+                    original_name = collapsed_link_name
+                elif link_name == "world":
+                    original_name = joint.child
+                else:
+                    original_name = link_name
+                process_chain(joint.child, parent_ref, combined_xyz, combined_rpy, original_name)
             else:
                 # Movable joint - emit link and joint
                 child_link = links_by_name.get(joint.child)
 
+                # Determine the output link name (use collapsed name if we're in a chain)
+                output_link_name = collapsed_link_name if collapsed_link_name else link_name
+                output_link = links_by_name.get(output_link_name, link)
+
                 # Create SVA link for the link before this joint
                 # (with accumulated transform)
-                if link_name not in [l["id"] for l in sva_links]:
+                if output_link_name not in [l["id"] for l in sva_links]:
                     sva_link = create_sva_link(
-                        link, parent_ref, combined_xyz, combined_rpy
+                        output_link, parent_ref, combined_xyz, combined_rpy, output_link_name
                     )
                     sva_links.append(sva_link)
 
-                # Create SVA joint
-                sva_joint = create_sva_joint(joint, link_name)
+                # Create SVA joint with the collapsed link as parent
+                sva_joint = create_sva_joint(joint, output_link_name)
                 sva_joints.append(sva_joint)
 
                 # Process child with this joint as parent, reset accumulated transform
@@ -80,14 +97,15 @@ def convert_urdf_to_sva(robot: URDFRobot) -> dict[str, Any]:
                     joint.child,
                     joint.name,
                     Vector3(),
-                    Vector3()
+                    Vector3(),
+                    None  # Reset collapsed link name
                 )
 
     # Start processing from root links
     for root in root_links:
         # Check if root has outgoing joints
         if root in joints_by_parent:
-            process_chain(root, "world", Vector3(), Vector3())
+            process_chain(root, "world", Vector3(), Vector3(), None)
 
     # Handle leaf links (links that are children of movable joints but have no children)
     for joint in robot.joints:
@@ -125,11 +143,12 @@ def create_sva_link(
     link: URDFLink,
     parent: str,
     xyz: Vector3,
-    rpy: Vector3
+    rpy: Vector3,
+    override_name: str = None
 ) -> dict[str, Any]:
     """Create SVA link dictionary."""
     result = {
-        "id": link.name,
+        "id": override_name if override_name else link.name,
         "parent": parent,
     }
 
