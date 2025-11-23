@@ -86,6 +86,7 @@ def parse_link(elem: ET.Element, strict: bool) -> Optional[URDFLink]:
     collision_origin_xyz = None
     collision_origin_rpy = None
     collision_box_size = None
+    has_mesh_geometry = False
 
     collision = elem.find("collision")
     if collision is not None:
@@ -103,11 +104,17 @@ def parse_link(elem: ET.Element, strict: bool) -> Optional[URDFLink]:
                 size = box.get("size", "0 0 0")
                 collision_box_size = parse_vector3(size)
 
+            # Check if mesh geometry is used
+            mesh = geometry.find("mesh")
+            if mesh is not None:
+                has_mesh_geometry = True
+
     return URDFLink(
         name=name,
         collision_origin_xyz=collision_origin_xyz,
         collision_origin_rpy=collision_origin_rpy,
-        collision_box_size=collision_box_size
+        collision_box_size=collision_box_size,
+        has_mesh_geometry=has_mesh_geometry
     )
 
 

@@ -49,6 +49,7 @@ class URDFLink:
     collision_origin_xyz: Optional[Vector3] = None
     collision_origin_rpy: Optional[Vector3] = None
     collision_box_size: Optional[Vector3] = None
+    has_mesh_geometry: bool = False  # True if collision uses mesh geometry
 
 
 @dataclass

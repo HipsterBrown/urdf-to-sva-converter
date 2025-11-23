@@ -200,6 +200,24 @@ def create_sva_link(
                 }
 
         result["geometry"] = geom
+    elif link.has_mesh_geometry:
+        # Default geometry for mesh-based collision: 100mm cube
+        geom = {
+            "type": "box",
+            "x": 100.0,
+            "y": 100.0,
+            "z": 100.0,
+            "orientation": {
+                "type": "ov_degrees",
+                "value": {
+                    "x": 0,
+                    "y": 0,
+                    "z": 1,
+                    "th": 0
+                }
+            }
+        }
+        result["geometry"] = geom
 
     return result
 

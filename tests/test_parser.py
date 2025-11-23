@@ -108,3 +108,35 @@ def test_parse_unknown_joint_type_strict():
     """
     with pytest.raises(URDFParseError, match="Unknown joint type"):
         parse_urdf(bad_urdf, strict=True)
+
+
+def test_parse_link_with_mesh_geometry():
+    """Test that links with mesh geometry are flagged correctly."""
+    urdf_with_mesh = """<?xml version="1.0"?>
+    <robot name="test_robot">
+      <link name="base_link">
+        <collision>
+          <origin xyz="0 0 0.1" rpy="0 0 0"/>
+          <geometry>
+            <mesh filename="package://robot/meshes/base.stl"/>
+          </geometry>
+        </collision>
+      </link>
+    </robot>
+    """
+    robot = parse_urdf(urdf_with_mesh)
+
+    link = robot.links[0]
+    assert link.name == "base_link"
+    assert link.has_mesh_geometry is True
+    assert link.collision_box_size is None  # No box geometry
+
+
+def test_parse_link_with_box_geometry_not_flagged_as_mesh():
+    """Test that links with box geometry are not flagged as mesh."""
+    robot = parse_urdf(URDF_WITH_COLLISION)
+
+    link = robot.links[0]
+    assert link.name == "base_link"
+    assert link.has_mesh_geometry is False
+    assert link.collision_box_size is not None  # Has box geometry

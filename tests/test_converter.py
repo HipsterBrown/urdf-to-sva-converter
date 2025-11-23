@@ -142,3 +142,91 @@ def test_convert_prismatic_joint():
     # Prismatic limits in mm (not degrees)
     assert joint["min"] == pytest.approx(-500.0)
     assert joint["max"] == pytest.approx(500.0)
+
+
+def test_convert_mesh_geometry_creates_default_box():
+    """Test that mesh geometry gets replaced with default 100mm cube."""
+    urdf = """<?xml version="1.0"?>
+    <robot name="mesh_robot">
+      <link name="world"/>
+      <link name="link1">
+        <collision>
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <geometry>
+            <mesh filename="package://robot/meshes/link1.stl"/>
+          </geometry>
+        </collision>
+      </link>
+      <joint name="joint1" type="revolute">
+        <parent link="world"/>
+        <child link="link1"/>
+        <axis xyz="0 0 1"/>
+      </joint>
+    </robot>
+    """
+    robot = parse_urdf(urdf)
+    result = convert_urdf_to_sva(robot)
+
+    links = result["links"]
+    link1 = next(l for l in links if l["id"] == "link1")
+
+    # Should have default geometry
+    assert "geometry" in link1
+    geom = link1["geometry"]
+    assert geom["type"] == "box"
+    assert geom["x"] == 100.0
+    assert geom["y"] == 100.0
+    assert geom["z"] == 100.0
+
+    # Should have ov_degrees orientation with x=0, y=0, z=1, th=0
+    assert "orientation" in geom
+    assert geom["orientation"]["type"] == "ov_degrees"
+    assert geom["orientation"]["value"]["x"] == 0
+    assert geom["orientation"]["value"]["y"] == 0
+    assert geom["orientation"]["value"]["z"] == 1
+    assert geom["orientation"]["value"]["th"] == 0
+
+    # Should not have translation (no translation means default)
+    assert "translation" not in geom
+
+
+def test_box_geometry_not_replaced():
+    """Test that explicit box geometry is not replaced with default."""
+    urdf = """<?xml version="1.0"?>
+    <robot name="box_robot">
+      <link name="world"/>
+      <link name="link1">
+        <collision>
+          <origin xyz="0.1 0.2 0.3" rpy="0 0 0"/>
+          <geometry>
+            <box size="0.5 0.6 0.7"/>
+          </geometry>
+        </collision>
+      </link>
+      <joint name="joint1" type="revolute">
+        <parent link="world"/>
+        <child link="link1"/>
+        <axis xyz="0 0 1"/>
+      </joint>
+    </robot>
+    """
+    robot = parse_urdf(urdf)
+    result = convert_urdf_to_sva(robot)
+
+    links = result["links"]
+    link1 = next(l for l in links if l["id"] == "link1")
+
+    # Should have original box geometry, not default
+    assert "geometry" in link1
+    geom = link1["geometry"]
+    assert geom["type"] == "box"
+    assert geom["x"] == pytest.approx(500.0)  # 0.5m = 500mm
+    assert geom["y"] == pytest.approx(600.0)  # 0.6m = 600mm
+    assert geom["z"] == pytest.approx(700.0)  # 0.7m = 700mm
+
+    # Should have translation from collision origin
+    assert "translation" in geom
+    assert geom["translation"]["x"] == pytest.approx(100.0)
+
+    # Should NOT have ov_degrees orientation
+    assert "orientation" not in geom or geom["orientation"]["type"] != "ov_degrees"
